@@ -87,7 +87,7 @@ html:not(.js) .scene{--bg:var(--s-bg);--ink:var(--s-ink);--acc:var(--s-acc);back
    --dwell is how much extra scrolling each scene gets. */
 .scene.hold{--dwell:105vh;display:block;min-height:0;height:calc(100vh + var(--dwell));height:calc(100svh + var(--dwell));padding:0;overflow:visible}
 @media (max-width:820px){.scene.hold{--dwell:85vh}}
-.pin{position:sticky;top:0;height:100vh;height:100svh;display:flex;flex-direction:column;align-items:center;padding:clamp(4.5rem,12vh,7.5rem) var(--pad) 0;overflow:hidden}
+.pin{position:sticky;top:0;height:100vh;height:100svh;display:flex;flex-direction:column;align-items:center;padding:clamp(4.5rem,12vh,7.5rem) var(--pad) 0;overflow:hidden;contain:layout paint}
 html:not(.js) .scene.hold,.still .scene.hold{height:auto}
 html:not(.js) .pin,.still .pin{position:static;height:auto;min-height:100vh;min-height:100svh}
 
@@ -144,6 +144,10 @@ html:not(.js) .pin,.still .pin{position:static;height:auto;min-height:100vh;min-
 /* games and reels: the screen grows out from under the title until it owns the window */
 .wide{--sw:min(100vw - 2*var(--pad),62rem,max(18rem,(100vh - 9vh - clamp(4.5rem,12vh,7.5rem) - 12.6rem)*1.7778))}
 .wide .pin{padding-bottom:clamp(1.8rem,5vh,3rem)}
+.fitw .txt{margin-top:0}.fitw .stage-wrap{height:0!important;margin-bottom:0!important}   /* the pose fitStages() measures */
+/* a screen too short for blurb and video: the blurb folds away as the scene opens, as on a wide screen */
+.tight .sum{overflow:hidden;max-height:calc(var(--sumh,8em)*(1 - var(--e,1)));margin-top:calc(1.5rem*(1 - var(--e,1)));opacity:calc(.84 - var(--e,1)*1.4)}
+@media (max-width:420px){.links{gap:.5rem}.links .btn{padding:0 1rem;font-size:.95rem;gap:.45em}}
 .stage-wrap{width:100%;display:flex;justify-content:center;align-items:flex-start;flex:none;height:calc(var(--sw)*.5625*var(--e,1));margin:calc(clamp(1.6rem,4vh,2.4rem)*var(--e,1)) 0 auto}
 .stage{position:relative;flex:none;width:var(--sw);height:calc(var(--sw)*.5625);border-radius:clamp(.8rem,1.5vw,1.4rem);overflow:hidden;background:#000;
   will-change:transform;transform-origin:50% 0;transform:scale(var(--e,1));opacity:calc(var(--e,1)*4)}
@@ -152,7 +156,7 @@ html:not(.js) .pin,.still .pin{position:static;height:auto;min-height:100vh;min-
   html:not(.js) .wide .sum,.still .wide .sum,html:not(.js) .fold .sum,.still .fold .sum{height:auto;margin-top:1.5rem;opacity:.84}
 }
 .stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.snd{position:absolute;right:.8rem;bottom:.8rem;min-height:2.3rem;padding:0 .95rem;border-radius:99px;border:0;background:rgba(0,0,0,.62);color:#fff;font-weight:500;font-size:.85rem;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.snd{position:absolute;right:.8rem;bottom:.8rem;min-height:2.3rem;padding:0 .95rem;border-radius:99px;border:0;background:rgba(0,0,0,.62);color:#fff;font-weight:500;font-size:.85rem;cursor:pointer}
 .snd[aria-pressed=true]{background:#fff;color:#000}
 .tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:.2rem clamp(1.2rem,3vw,2.6rem);margin-top:1.6rem}
 .tabs button{display:flex;align-items:center;gap:.55em;background:none;border:0;padding:.55rem .2rem;cursor:pointer;font-size:clamp(1.05rem,1.5vw,1.3rem);font-weight:500;opacity:.5;transition:opacity .2s}
@@ -425,7 +429,10 @@ const hex=h=>{h=h.trim().slice(1);if(h.length===3)h=h.replace(/./g,"$&$&");const
 const rgb=c=>"rgb("+Math.round(c[0])+","+Math.round(c[1])+","+Math.round(c[2])+")";
 const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
 const scenes=[...document.querySelectorAll("[data-scene]")].map(el=>{const s=getComputedStyle(el),g=k=>hex(s.getPropertyValue(k));return{el,bg:g("--s-bg"),ink:g("--s-ink"),acc:g("--s-acc")}});
-const holds=[...document.querySelectorAll(".scene.hold")].map(el=>({el,pin:el.querySelector(".pin"),beat:-1}));
+const holds=[...document.querySelectorAll(".scene.hold")].map(el=>({el,pin:el.querySelector(".pin"),beat:-1,e:"",c:""}));
+/* where everything sits only changes on a resize, so read it then and not on every scroll frame */
+let geo=null;
+function measure(){geo={tops:scenes.map(s=>s.el.offsetTop),holds:holds.map(h=>{const top=h.el.offsetTop,tall=h.el.offsetHeight;return{top,tall,room:tall-h.pin.offsetHeight}})}}
 if(calm)root.classList.add("still");           // reduced motion: no holding, every scene sits open
 else holds.forEach(h=>h.el.style.setProperty("--e","0"));
 const themeMeta=document.querySelector('meta[name="theme-color"]');
@@ -450,10 +457,10 @@ function drift(t){
 function paint(){
   queued=false;
   const vh=innerHeight,probe=scrollY+vh*.55;
-  let k=0;while(k<scenes.length-1&&scenes[k+1].el.offsetTop<=probe)k++;
-  /* how far through each held scene we are (read everything first, write after) */
-  const qs=holds.map(h=>{const top=h.el.offsetTop,tall=h.el.offsetHeight,room=tall-h.pin.offsetHeight;
-    return room<8||scrollY<top-vh*1.5||scrollY>top+tall+vh*.5?-1:clamp((scrollY-top)/room,0,1)});
+  if(!geo)measure();
+  let k=0;while(k<scenes.length-1&&geo.tops[k+1]<=probe)k++;
+  /* how far through each held scene we are */
+  const qs=geo.holds.map(({top,tall,room})=>room<8||scrollY<top-vh*1.5||scrollY>top+tall+vh*.5?-1:clamp((scrollY-top)/room,0,1));
   if(k!==goal){
     const jump=goal<0||calm;goal=k;
     if(jump){for(const key of KEYS)tone[key]=scenes[k][key].slice();setTone()}
@@ -462,8 +469,9 @@ function paint(){
   holds.forEach((h,i)=>{
     const q=qs[i];if(q<0)return;
     let e=clamp(q/.58,0,1);e=e*e*(3-2*e);       // open over the first part of the hold, then rest
-    h.el.style.setProperty("--e",e.toFixed(4));
-    h.el.style.setProperty("--c",clamp((q-.45)/.55,0,1).toFixed(4));
+    const es=e.toFixed(4),cs=clamp((q-.45)/.55,0,1).toFixed(4);
+    if(es!==h.e){h.e=es;h.el.style.setProperty("--e",es)}
+    if(cs!==h.c){h.c=cs;h.el.style.setProperty("--c",cs)}
     if(h.el.id==="day"){const b=Math.min(2,q*3|0);if(b!==h.beat){if(h.beat>=0)showWin();h.beat=b}}   // the wins turn as you scroll through
   });
 }
@@ -478,12 +486,34 @@ function fitPhone(){
   s.classList.remove("fit");s.style.setProperty("--e",was||"0");
   if(h>0)s.style.setProperty("--phh",h.toFixed(1)+"px");
 }
-let fitT=0;
-addEventListener("resize",()=>{clearTimeout(fitT);fitT=setTimeout(()=>{fitPhone();ask()},160)});
-addEventListener("load",()=>{fitPhone();ask()});
-if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitPhone);
+/* The game and reel screens are as big as the room left under their text once the scene is open
+   (a long blurb on a phone used to push the video off the bottom). Same trick as the phone. */
+function fitStages(){
+  if(calm)return;
+  const rem=parseFloat(getComputedStyle(root).fontSize)||16;
+  document.querySelectorAll(".scene.wide").forEach(s=>{
+    const was=s.style.getPropertyValue("--e"),pin=s.querySelector(".pin"),wrap=s.querySelector(".stage-wrap"),sum=s.querySelector(".sum");
+    s.classList.remove("tight");s.classList.add("fitw");s.style.setProperty("--e","1");
+    const cs=getComputedStyle(pin),maxW=Math.min(pin.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),62*rem);
+    const roomNow=()=>pin.getBoundingClientRect().bottom-parseFloat(cs.paddingBottom)-wrap.getBoundingClientRect().top;
+    let room=roomNow();
+    if(sum&&room/.5625<maxW*.72){s.style.setProperty("--sumh",sum.offsetHeight+"px");s.classList.add("tight");room=roomNow()}
+    s.classList.remove("fitw");s.style.setProperty("--e",was||"0");
+    if(maxW>0)s.style.setProperty("--sw",Math.max(Math.min(maxW,room/.5625),Math.min(maxW,12*rem)).toFixed(1)+"px");
+  });
+}
+function refit(){fitPhone();fitStages();measure();ask()}
+/* A phone's toolbar sliding away fires resize on every scroll turn; the page is sized to the
+   small viewport (svh), so only refit when the width or that size really changes. */
+let fitT=0,fitKey="";
+const sizeKey=()=>innerWidth+"x"+(holds[0]?holds[0].pin.offsetHeight:innerHeight);
+addEventListener("resize",()=>{clearTimeout(fitT);fitT=setTimeout(()=>{const k=sizeKey();if(k!==fitKey){fitKey=k;refit()}else ask()},160)});
+addEventListener("load",refit);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(refit);
+if(window.ResizeObserver)new ResizeObserver(()=>{measure();ask()}).observe(document.body);
 addEventListener("scroll",ask,{passive:true});
-fitPhone();
+fitKey=sizeKey();
+fitPhone();fitStages();
 paint();
 
 /* A wall of windows. Most are dark. The lit ones spell a word, and the dot of the "i" is the lamp.
