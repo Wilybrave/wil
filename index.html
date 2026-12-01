@@ -295,34 +295,22 @@ textarea{min-height:5.5rem;resize:vertical}
     </div>
   </div></section>
 
-  <section class="scene hold wide" id="cloud-gazing" data-scene style="--s-bg:#BFE1F6;--s-ink:#12324F;--s-acc:#FFFFFF"><div class="pin">
+  <section class="scene hold wide reels" id="games" data-scene style="--s-bg:#BFE1F6;--s-ink:#12324F;--s-acc:#E8352B"><div class="pin">
     <div class="txt">
-      <p class="kind"><i></i>04 · Roblox game</p>
-      <h2 class="title">Cloud Gazing</h2>
-      <p class="sum">Lie on a hill and fill your Cloud Book. Every server's sky runs on live weather from a real place.</p>
-      <div class="links"><a class="btn main" href="https://www.roblox.com/games/82963087289308" target="_blank" rel="noopener">Play on Roblox</a></div>
+      <p class="kind"><i></i>04 · Roblox games</p>
+      <h2 class="title mid">Three games, live on Roblox.</h2>
+      <div class="tabs" role="tablist" aria-label="Pick a game">
+        <button type="button" role="tab" aria-selected="true" data-play="https://www.roblox.com/games/82963087289308" data-name="Cloud Gazing">Cloud Gazing <span>Skies from live weather</span></button>
+        <button type="button" role="tab" aria-selected="false" data-play="https://www.roblox.com/games/114819087690317" data-name="Ashwick Survivors">Ashwick Survivors <span>Survivors meets action RPG</span></button>
+        <button type="button" role="tab" aria-selected="false" data-play="https://www.roblox.com/games/95081502445110" data-name="Bit Brawl">Bit Brawl <span>Pixel platform fighter</span></button>
+      </div>
+      <div class="links"><a class="btn main" data-play-link href="https://www.roblox.com/games/82963087289308" target="_blank" rel="noopener">Play Cloud Gazing</a></div>
     </div>
-    <div class="stage-wrap"><div class="stage"><video src="work/cloud-gazing.mp4" poster="work/cloud-gazing.jpg" preload="none" muted loop playsinline controls></video></div></div>
-  </div></section>
-
-  <section class="scene hold wide pop" id="ashwick" data-scene style="--s-bg:#1A1030;--s-ink:#EFE9F7;--s-acc:#FFB648"><div class="pin">
-    <div class="txt">
-      <p class="kind"><i></i>05 · Roblox game</p>
-      <h2 class="title">Ashwick Survivors</h2>
-      <p class="sum">Pixel-art survivors that turns into an action RPG: waves, loot, and a dungeon underneath.</p>
-      <div class="links"><a class="btn main" href="https://www.roblox.com/games/114819087690317" target="_blank" rel="noopener">Play on Roblox</a></div>
-    </div>
-    <div class="stage-wrap"><div class="stage"><video src="work/ashwick.mp4" poster="work/ashwick.jpg" preload="none" muted loop playsinline controls></video></div></div>
-  </div></section>
-
-  <section class="scene hold wide" id="bit-brawl" data-scene style="--s-bg:#FFC42E;--s-ink:#171A4D;--s-acc:#E8352B"><div class="pin">
-    <div class="txt">
-      <p class="kind"><i></i>06 · Roblox game</p>
-      <h2 class="title">Bit Brawl</h2>
-      <p class="sum">A pixel platform fighter: combos, outfits, and a five-level adventure mode.</p>
-      <div class="links"><a class="btn main" href="https://www.roblox.com/games/95081502445110" target="_blank" rel="noopener">Play on Roblox</a></div>
-    </div>
-    <div class="stage-wrap"><div class="stage"><video src="work/bit-brawl.mp4" poster="work/bit-brawl.jpg" preload="none" muted loop playsinline controls></video></div></div>
+    <div class="stage-wrap"><div class="stage">
+      <video class="on" src="work/cloud-gazing.mp4" poster="work/cloud-gazing.jpg" preload="none" muted playsinline controls aria-label="Cloud Gazing: lie on a hill and fill your Cloud Book under a sky driven by live weather"></video>
+      <video src="work/ashwick.mp4" poster="work/ashwick.jpg" preload="none" muted playsinline controls aria-label="Ashwick Survivors: pixel-art waves, loot and a dungeon underneath"></video>
+      <video src="work/bit-brawl.mp4" poster="work/bit-brawl.jpg" preload="none" muted playsinline controls aria-label="Bit Brawl: a pixel platform fighter with combos, outfits and an adventure mode"></video>
+    </div></div>
   </div></section>
 
   <section class="scene hold wide reels" id="reels" data-scene style="--s-bg:#0F0F13;--s-ink:#F6F1E5;--s-acc:#FFD43D"><div class="pin">
@@ -692,12 +680,14 @@ function Windows(canvas,slot,linesFor){
 (function(){
   const stages=[...document.querySelectorAll(".stage")];
   const cur=st=>st.querySelector("video.on")||st.querySelector("video");
-  /* Each tabbed scene (.reels: the motion videos, the automations) runs its own tabs and its own playlist. */
+  /* Each tabbed scene (.reels: the Roblox games, the motion videos, the automations) runs its own tabs and its own playlist. */
   document.querySelectorAll(".reels").forEach(sec=>{
     const reelStage=sec.querySelector(".stage"),reels=[...reelStage.querySelectorAll("video")],tabs=[...sec.querySelectorAll(".tabs button")];
     function showReel(n){
       reels.forEach((v,i)=>{v.classList.toggle("on",i===n);if(i!==n){v.pause();v.muted=true}});
       tabs.forEach((b,i)=>b.setAttribute("aria-selected",i===n));
+      const play=sec.querySelector("[data-play-link]"),t=tabs[n];
+      if(play&&t&&t.dataset.play){play.href=t.dataset.play;play.textContent="Play "+t.dataset.name}
       const v=reels[n];try{v.currentTime=0}catch(e){}
       if(calm||saver)return;
       v.muted=reelStage.dataset.sound!=="1";
